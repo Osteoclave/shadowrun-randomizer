@@ -1,6 +1,6 @@
 "use strict";
 
-self.importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js");
+self.importScripts("https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js");
 
 async function loadPyodideAndFiles() {
   self.pyodide = await loadPyodide();
@@ -27,27 +27,30 @@ async function runRandomizer(event) {
 
   const randomizerArgs = event.data;
   const romBytes = randomizerArgs.get("romBytes");
-  const seedString = randomizerArgs.get("seedString");
+  const isRaceSeed = randomizerArgs.get("isRaceSeed");
+  const seed = randomizerArgs.get("seed");
+  const spoilerLog = randomizerArgs.get("spoilerLog");
   const allowItemDuplication = randomizerArgs.get("allowItemDuplication");
   const highVisibilityItems = randomizerArgs.get("highVisibilityItems");
-  const spoilerLog = randomizerArgs.get("spoilerLog");
 
   const romFileName = "shadowrun.sfc";
   pyodide.FS.writeFile(romFileName, romBytes);
   const mockArgv = ["shadowrun_randomizer.py"];
   mockArgv.push("--dry-run");
-  if (seedString) {
+  if (isRaceSeed) {
+    mockArgv.push("--race-seed");
+  } else if (seed !== undefined && seed !== null) {
     mockArgv.push("--seed");
-    mockArgv.push(seedString);
+    mockArgv.push(seed.toString());
+  }
+  if (spoilerLog) {
+    mockArgv.push("--spoiler-log");
   }
   if (allowItemDuplication) {
     mockArgv.push("--allow-item-duplication");
   }
   if (highVisibilityItems) {
     mockArgv.push("--high-visibility-items");
-  }
-  if (spoilerLog) {
-    mockArgv.push("--spoiler-log");
   }
   mockArgv.push("--");
   mockArgv.push(romFileName);

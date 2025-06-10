@@ -12,7 +12,7 @@ Randomizer for Shadowrun (SNES)
       * `py --version`
       * `python --version`
       * `python3 --version`
-   * If one of these returns a Python 3.x version string (e.g. `Python 3.13.1`), you should be good to go.
+   * If one of these returns a Python 3.x version string (e.g. `Python 3.13.3`), you should be good to go.
    * If not, [download and install Python](https://www.python.org/downloads/).
 1. Click the green "Code" button at the upper right of this repository page, then "Download ZIP".
 1. Extract the ZIP archive's contents to a convenient directory.
@@ -33,8 +33,10 @@ Randomizer for Shadowrun (SNES)
 ## Usage
 * Open a command prompt and navigate to the directory with the randomizer files and Shadowrun (USA) ROM.<br/>
   These examples assume the ROM file name is: `Shadowrun (USA).sfc`
-* To see the randomizer's own usage text:
+* To see the randomizer's own help text:
    * `py shadowrun_randomizer.py -h`
+* To see the randomizer's version:
+   * `py shadowrun_randomizer.py -v`
 * To generate a randomized ROM with no particular settings:
    * `py shadowrun_randomizer.py "Shadowrun (USA).sfc"`
    * This will generate a randomized ROM named: `Shadowrun (USA)_SEED.sfc`
@@ -48,11 +50,15 @@ Randomizer for Shadowrun (SNES)
      Version: YYYY-MM-DD
      Seed: 3816547290
      Flags: -
+     Hash: XXXXXXXX
 
      Generating...
      Generated winnable seed on attempt #nnnn
      ```
+* To generate a race seed with a hidden seed value, use `-r`
+   * You cannot specify a seed with `-s` when generating a race seed.
 * To view the spoiler log for the resulting ROM, use `-l`
+   * You cannot view the spoiler log when generating a race seed.
 * To perform a dry-run (do all the randomization, but don't generate a new ROM), use `-n`
    * This can be useful with `-s` and `-l` to preview the outcome for a given seed.
    * In dry-run mode, the ROM file name is optional and can be omitted.
@@ -119,7 +125,7 @@ Randomizer for Shadowrun (SNES)
    * ...except for Chrome Coyote, who now gives you a random item after you heal him
    * Picking up the Magic Fetish now silently teaches you the associated keyword
 * The Tenth Street monorail is open for business when the game begins.
-* The King starts out paid off, so you can enter and leave the caryards freely.
+* You can enter and leave the caryards freely.
 * Bosses now give nuyen rewards ("boss bounties") when they are defeated.
 * You don't have to defeat the Rust Stilettos to enter Jagged Nails.
 * The gate to the Dark Blade courtyard is open when the game begins.

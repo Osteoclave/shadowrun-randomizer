@@ -61,20 +61,20 @@ function base64ToBytes(base64) {
 
 function isValidROM(romBytes) {
   // A valid ROM is 1,048,576 bytes long.
-  if (romBytes.length != 1048576) {
+  if (romBytes.length !== 1048576) {
     return false;
   }
   // A valid ROM's internal name is "SHADOWRUN            ".
   // The internal name field is 21 bytes long, hence the trailing spaces.
   const romName = String.fromCharCode(...romBytes.slice(0x7FC0, 0x7FD5));
   const goodName = "SHADOWRUN            ";
-  if (romName != goodName) {
+  if (romName !== goodName) {
     return false;
   }
   // A valid ROM's internal checksum is 0xF834.
   const romChecksum = romBytes[0x7FDE] + (romBytes[0x7FDF] << 8);
   const goodChecksum = 0xF834;
-  if (romChecksum != goodChecksum) {
+  if (romChecksum !== goodChecksum) {
     return false;
   }
   // If a candidate ROM passes all of the tests, consider it valid.
@@ -167,6 +167,24 @@ document.getElementById("clearFileName").addEventListener("click", clearFileName
 
 
 
+function raceSeed(event) {
+  updateStatusMessage();
+  document.getElementById("seedCustomizer").classList.add("invisible");
+  document.getElementById("spoilerLog").disabled = true;
+}
+document.getElementById("raceSeed").addEventListener("change", raceSeed);
+
+
+
+function customSeed(event) {
+  updateStatusMessage();
+  document.getElementById("seedCustomizer").classList.remove("invisible");
+  document.getElementById("spoilerLog").disabled = false;
+}
+document.getElementById("customSeed").addEventListener("change", customSeed);
+
+
+
 function newSeed(event) {
   updateStatusMessage();
   document.getElementById("seed").value = Math.trunc(Math.random() * 2**32);
@@ -176,7 +194,7 @@ document.getElementById("newSeed").addEventListener("click", newSeed);
 
 
 function generate(event) {
-  // Verify that the stored ROM and provided seed are OK
+  // Verify that the stored ROM is OK
   updateStatusMessage();
   const romBase64 = storageWrapper.getItem("rom_base64");
   if (romBase64 === null) {
@@ -188,11 +206,23 @@ function generate(event) {
     updateStatusMessage("Invalid ROM selected", "danger");
     return;
   }
-  const seed = document.getElementById("seed").value.trim();
-  const integerRegex = new RegExp("^[0-9]+$");
-  if (!integerRegex.test(seed)) {
-    updateStatusMessage("Seed must be a number", "danger");
-    return;
+
+  // Verify that the provided seed is OK
+  let seed = null;
+  const isRaceSeed = document.getElementById("raceSeed").checked;
+  if (!isRaceSeed) {
+    const seedString = document.getElementById("seed").value.trim();
+    const integerRegex = new RegExp("^[0-9]+$");
+    if (!integerRegex.test(seedString)) {
+      updateStatusMessage("Seed must be a number", "danger");
+      return;
+    }
+    seed = parseInt(seedString, 10);
+    if (seed === NaN) {
+      updateStatusMessage("Seed must be a number", "danger");
+      return;
+    }
+    seed %= 2**32
   }
 
   // Enter "Generating..." mode
@@ -204,10 +234,11 @@ function generate(event) {
   // Send a message to the web worker to run the randomizer
   const randomizerArgs = new Map();
   randomizerArgs.set("romBytes", romBytes);
-  randomizerArgs.set("seedString", seed);
+  randomizerArgs.set("isRaceSeed", isRaceSeed);
+  randomizerArgs.set("seed", seed);
+  randomizerArgs.set("spoilerLog", document.getElementById("spoilerLog").checked && !isRaceSeed);
   randomizerArgs.set("allowItemDuplication", document.getElementById("allowItemDuplication").checked);
   randomizerArgs.set("highVisibilityItems", document.getElementById("highVisibilityItems").checked);
-  randomizerArgs.set("spoilerLog", document.getElementById("spoilerLog").checked);
   worker.postMessage(randomizerArgs, [romBytes.buffer]);
 }
 document.getElementById("generate").addEventListener("click", generate);
@@ -261,7 +292,7 @@ async function main() {
   document.getElementById("newSeed").click();
   updateStatusMessage();
 
-  document.getElementById("loading").classList.add("d-none");
-  document.getElementById("application").classList.remove("invisible");
+  document.getElementById("loading").style.display = "none";
+  document.getElementById("application").style.display = "block";
 }
 main();

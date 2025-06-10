@@ -5,6 +5,7 @@
 # 2021-05-03
 
 import argparse
+import hashlib
 import pathlib
 import random
 import struct
@@ -20,7 +21,7 @@ from enum import Enum, Flag, auto
 # Update this with each new release.
 # Add a suffix (e.g. "/b", "/c") if there's more than one release in a day.
 # Title screen space is limited, so don't use more than 13 characters.
-randomizerVersion = "2025-02-10"
+randomizerVersion = "2025-06-10"
 
 # Process the command line arguments.
 parser = argparse.ArgumentParser(
@@ -35,20 +36,26 @@ parser.add_argument(
     action = "version",
     version = randomizerVersion,
 )
-parser.add_argument(
-    "-n", "--dry-run",
-    action = "store_true",
-    help = "execute without saving any changes",
-)
-parser.add_argument(
+seedGroup = parser.add_mutually_exclusive_group()
+seedGroup.add_argument(
     "-s", "--seed",
     type = int,
     help = "specify the RNG seed value",
 )
+seedGroup.add_argument(
+    "-r", "--race-seed",
+    action = "store_true",
+    help = "generate a race seed with a hidden seed value",
+)
 parser.add_argument(
     "-l", "--spoiler-log",
-    action = "count",
+    action = "store_true",
     help = "print spoiler log",
+)
+parser.add_argument(
+    "-n", "--dry-run",
+    action = "store_true",
+    help = "execute without saving any changes",
 )
 parser.add_argument(
     "-D", "--allow-item-duplication",
@@ -79,29 +86,37 @@ parser.add_argument(
 )
 args = parser.parse_args()
 
+if args.race_seed and args.spoiler_log:
+    parser.error("You cannot print a spoiler log when generating a race seed")
 if args.input_file is None and not args.dry_run:
     parser.error("Argument 'input-file' is required when not in dry-run mode")
 
-randomizerFlags = ""
+# Seed
+if args.race_seed:
+    rng = random.Random(None)
+else:
+    seed = args.seed
+    if seed is None:
+        seed = random.getrandbits(32)
+    seed %= 2**32
+    rng = random.Random(seed)
 
+# Flag string
+flagString = ""
 if args.allow_item_duplication:
-    randomizerFlags += "D"
+    flagString += "D"
 if args.high_visibility_items:
-    randomizerFlags += "V"
+    flagString += "V"
 
+# Hash string
+hashInput = f"{randomizerVersion}, {repr(rng.getstate())}"
+hashString = hashlib.md5(hashInput.encode()).hexdigest().upper()[:8]
 
-
-# Seed the random number generator.
-rng = random.Random()
-seed = args.seed
-if seed is None:
-    seed = random.SystemRandom().getrandbits(32)
-seed %= 2**32
-rng.seed(seed)
-
+# Print the basic seed details.
 print(f"Version: {randomizerVersion}")
-print(f"Seed: {seed}")
-print(f"Flags: {(randomizerFlags if randomizerFlags else '-')}")
+print(f"Seed: {'(race seed)' if args.race_seed else seed}")
+print(f"Flags: {flagString if flagString else '-'}")
+print(f"Hash: {hashString}")
 print()
 
 # If we have an input file (required for normal runs but optional for
@@ -137,9 +152,14 @@ if args.input_file is not None:
     # Determine the output file name.
     outFileName = args.output_file
     if outFileName is None:
-        suffix = f"_{seed}"
-        if randomizerFlags:
-            suffix += f"_{randomizerFlags}"
+        suffix = ""
+        if args.race_seed:
+            suffix += f"_RACE_{hashString}"
+        else:
+            suffix += f"_{seed}"
+        if flagString:
+            suffix += f"_{flagString}"
+
         basename, dot, extension = inFileName.rpartition(".")
         if basename and extension:
             basename += suffix
@@ -12112,10 +12132,19 @@ struct.pack_into("<H", romBytes, 0xE458, 0x05D4) # "EXIT"
 struct.pack_into("<H", romBytes, 0xE2F7, 0x0450)
 
 # Construct the new info lines
-newInfoLines = (
-    f" {'Randomizer':>13.13}    {str(seed):<13.13} "
-    f" {randomizerVersion:>13.13}    {(randomizerFlags if randomizerFlags else '-'):<13.13} "
-).encode("ascii") + b"\x00"
+seedString = ""
+if args.race_seed:
+    seedString = f"R:{hashString}"
+else:
+    seedString = f"{seed}"
+newInfoLines = "".join([
+    # First line of 32 characters
+    f" {'Randomizer':>13.13}  ",
+    f"  {seedString:<13.13} ",
+    # Second line of 32 characters
+    f" {randomizerVersion:>13.13}  ",
+    f"  {(flagString if flagString else '-'):<13.13} ",
+]).encode("ascii") + b"\x00"
 
 # New printing subroutine
 writeHelper(romBytes, 0x109000, bytes.fromhex(' '.join([
